@@ -1,34 +1,88 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
+import { useState, useEffect } from 'react'
 import './App.css'
 
+const API_URL = "http://localhost:8080/api/todos";
+
 function App() {
-  const [count, setCount] = useState(0)
+  const [todos, setTodos] = useState([]);
+  const [title, setTitle] = useState("");
+
+  // 1. 加载列表 (相当于 ComponentDidMount)
+  useEffect(() => {
+    fetchTodos();
+  }, []);
+
+  const fetchTodos = () => {
+    fetch(API_URL)
+      .then(res => res.json())
+      .then(data => setTodos(data))
+      .catch(err => console.error("Error fetching todos:", err));
+  };
+
+  // 2. 添加 Todo
+  const handleAdd = async (e) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+
+    const newTodo = { title: title, completed: false };
+
+    await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(newTodo)
+    });
+
+    setTitle(""); // 清空输入框
+    fetchTodos(); // 重新加载列表
+  };
+
+  // 3. 切换完成状态
+  const toggleTodo = async (id, currentStatus) => {
+    await fetch(`${API_URL}/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ completed: !currentStatus })
+    });
+    fetchTodos();
+  };
+
+  // 4. 删除 Todo
+  const deleteTodo = async (id) => {
+    await fetch(`${API_URL}/${id}`, {
+      method: "DELETE"
+    });
+    fetchTodos();
+  };
 
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.jsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
+    <div className="app-container">
+      <h1>📝 My Todo List</h1>
+      
+      {/* 输入区域 */}
+      <form onSubmit={handleAdd} className="input-group">
+        <input
+          type="text"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="What needs to be done?"
+        />
+        <button type="submit">Add</button>
+      </form>
+
+      {/* 列表区域 */}
+      <ul className="todo-list">
+        {todos.map(todo => (
+          <li key={todo.id} className={`todo-item ${todo.completed ? 'completed' : ''}`}>
+            <span onClick={() => toggleTodo(todo.id, todo.completed)}>
+              {todo.title}
+            </span>
+            <button onClick={() => deleteTodo(todo.id)} className="delete-btn">
+              ✕
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
